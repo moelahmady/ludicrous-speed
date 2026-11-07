@@ -59,8 +59,13 @@ The full pipeline instructions live in [`SKILL.md`](SKILL.md) and [`references/`
 - **Node.js 18+** (every script uses Node built-ins only, with no npm dependencies)
 - **GitHub CLI** `gh`, authenticated (`gh auth login`)
 - Optional: the [`gh stack`](https://github.com/github/gh-stack) extension if you set `forge.stacks: "gh-stack"`
-- Optional: delegate skills such as `opencode-delegate`, `claude-delegate`, `codex-delegate` or
-  `debate-review`. You only need them if your config routes a lane to them.
+- Optional companion skills, needed only if your config routes a lane to them (the installer offers to install
+  any that are missing):
+  - [`amElnagdy/delegate-skills`](https://github.com/amElnagdy/delegate-skills): the `<cli>-delegate`
+    implementers (`opencode-delegate`, `claude-delegate`, `codex-delegate`, `cursor-delegate`, and others), plus
+    `delegate-setup` for configuring their lanes
+  - [`amElnagdy/review-skills`](https://github.com/amElnagdy/review-skills): `debate-review` (two-model PR
+    review, used by `review.perLayer: "debate-review"`) and `babysit-pr`
 - Optional: the Atlassian MCP connected to your agent, if you use Jira as the tracker
 
 It runs on macOS, Linux, WSL and Windows. No bash, `setsid` or coreutils are assumed.
@@ -114,6 +119,32 @@ The installer first asks where to install the skill:
 It copies everything except `.git`, `.ludicrous-speed`, `.worktrees`, `.delegate-notes` and `node_modules`.
 If the skill is already installed there, it asks before replacing it. Then it moves on to configuration.
 
+### Companion skills (delegates and debate review)
+
+If the config you write names delegate or debate skills that aren't installed, the installer lists them and
+offers to install them with `npx skills`:
+
+```text
+These skills are named in the config but not installed:
+  codex-delegate - amElnagdy/delegate-skills
+  debate-review - amElnagdy/review-skills
+Install them now with npx skills? [Y/n]
+```
+
+It runs `npx skills@latest add <package> -g -y -s <skills> [-a claude-code|codex]`, using the agent that matches
+the skills folder you picked. To install them yourself:
+
+```bash
+npx skills@latest add amElnagdy/delegate-skills -g -s opencode-delegate claude-delegate codex-delegate delegate-setup
+```
+
+```bash
+npx skills@latest add amElnagdy/review-skills -g -s debate-review
+```
+
+Each delegate skill drives its own CLI (`opencode`, `claude`, `codex`, ...), so install and sign in to that CLI
+too. `delegate-setup` sets up the lanes (such as `implement` or `review-debate`) that your config refers to.
+
 ### Updating
 
 Run `npx skills@latest add moelahmady/ludicrous-speed` again, or `git pull` and re-run the installer
@@ -154,8 +185,10 @@ the result with the same rules as `validate-config.mjs` and shows any problem.
 
 ```text
 node scripts/install.mjs [--skills-dir <dir>|none] [--mode guided|manual|skip]
-                         [--scope user|repo] [--repo <dir>] [--force]
+                         [--scope user|repo] [--repo <dir>] [--force] [--no-companions]
 ```
+
+`--no-companions` skips the offer to install missing delegate or debate skills.
 
 Example: a fully non-interactive starter config:
 
@@ -175,10 +208,12 @@ node scripts/install.mjs --skills-dir none --mode manual --scope user
 7. **Delegation**:
    - `self`: pick a model for decompose and implement, plus a fallback implement model (type `none` for no fallback)
    - `skills`: shows the delegate skills it found, then for each lane asks `self` + model, or a delegate
-     skill + that skill's lane. `implement` can be a fallback chain of several hops.
-8. **Per-layer review**: `lanes` (main reviewer, then debater) or the `debate-review` skill
+     skill + that skill's lane. `implement` can be a fallback chain of several hops. Any `<cli>-delegate` from
+     `amElnagdy/delegate-skills` works, even one that isn't installed yet.
+8. **Per-layer review**: `lanes` (main reviewer, then debater) or the `debate-review` skill from `amElnagdy/review-skills`
 9. **Deep review** command for every layer PR (optional)
 10. **Finish**: `fold`, `consolidate` or `merge-stack`, and whether to merge to trunk on green CI
+11. **Missing companion skills**: offers to install them (see [Companion skills](#companion-skills-delegates-and-debate-review))
 
 `brief.*` and `safety.*` are not asked. They keep their strict defaults (see [Safety rules](#safety-rules)).
 In repo scope they are left out entirely, because a repo override may only tighten them.
@@ -312,7 +347,7 @@ node tests/selftest.mjs
 ```
 
 This runs offline, with no delegate runs and no network. It covers the config rules, the installer (guided,
-manual, repo scope, copy), dispatch resolution, the fallback decisions, waves and cycles, state round-trips,
+manual, repo scope, copy, companion-skill offer), symlinked installs, dispatch resolution, the fallback decisions, waves and cycles, state round-trips,
 and the attribution sweep.
 
 ---
@@ -335,7 +370,7 @@ tests/selftest.mjs        offline self-test
 
 | Symptom | Fix |
 |---|---|
-| `required skill X is not installed (needed by lane Y)` | Install that delegate skill, or switch the lane to `{ "via": "self", "model": "..." }` |
+| `required skill X is not installed (needed by lane Y)` | Re-run the installer and accept the companion install, or `npx skills@latest add amElnagdy/delegate-skills -g -s X` (`amElnagdy/review-skills` for `debate-review`), or switch the lane to `{ "via": "self", "model": "..." }` |
 | `reviewDebate resolves to the same provider and model as reviewMain` | Give the debater a different model or provider |
 | `repo override loosens safety.X` | Remove that key from `.ludicrous-speed.json`. Only the user config can relax it. |
 | `npx skills add` fails with an auth or 404 error | The repo is private: run `gh auth login`, then `gh auth setup-git` |

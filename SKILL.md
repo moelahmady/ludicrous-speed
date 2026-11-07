@@ -10,7 +10,7 @@ description: >-
   ticket key/URL or a spec/TRD, or asks to take work all the way to reviewed PRs. DO NOT USE when the user
   wants to approve every step.
 license: MIT
-compatibility: Cross-platform (macOS, Linux, WSL, Windows). Requires git, Node 18+, and a forge CLI (`gh`, optionally the `gh stack` extension). Every script is a Node built-ins-only .mjs, so no bash, setsid or coreutils are assumed. Delegate skills (opencode-delegate, claude-delegate, codex-delegate, debate-review, ...) are optional and declared per lane in config.
+compatibility: Cross-platform (macOS, Linux, WSL, Windows). Requires git, Node 18+, and a forge CLI (`gh`, optionally the `gh stack` extension). Every script is a Node built-ins-only .mjs, so no bash, setsid or coreutils are assumed. Delegate skills (opencode-delegate, claude-delegate, codex-delegate, ... from amElnagdy/delegate-skills; debate-review from amElnagdy/review-skills) are optional and declared per lane in config; scripts/install.mjs offers to install missing ones.
 metadata:
   version: 0.1.0
 ---

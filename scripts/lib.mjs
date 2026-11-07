@@ -1,5 +1,5 @@
 // Shared helpers. Node built-ins only; works on macOS, Linux, WSL and Windows.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -42,8 +42,9 @@ export function git(cwd, ...a) {
 
 export const die = (msg, code = 1) => { console.error(msg); process.exit(code); };
 
-// True when the calling module is the entry script (Windows-safe file URL comparison).
-export const isMain = (metaUrl) => !!process.argv[1] && metaUrl === pathToFileURL(process.argv[1]).href;
+// True when the calling module is the entry script (Windows-safe file URL comparison). realpath because Node
+// resolves symlinks in import.meta.url (symlinked skill installs, macOS /var -> /private/var).
+export const isMain = (metaUrl) => !!process.argv[1] && existsSync(process.argv[1]) && metaUrl === pathToFileURL(realpathSync(process.argv[1])).href;
 
 export function findSkill(name, dirs = skillDirs()) {
   for (const d of dirs) if (existsSync(join(d, name, "SKILL.md"))) return join(d, name);

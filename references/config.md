@@ -39,6 +39,8 @@ with every default to edit by hand.
 - `implement` (and any lane) may be an array: the fallback chain, tried in order by `dispatch.mjs --hop N`.
 - `decide: { "use": "reviewDebate" }` reuses a lane by name.
 - `requires` lists every delegate skill a lane uses; startup fails if one is missing and names the lane.
+  `<cli>-delegate` skills come from `amElnagdy/delegate-skills`, `debate-review` from `amElnagdy/review-skills`;
+  `scripts/install.mjs` offers to install missing ones with `npx skills`.
 - `fallbackOn`: `failed-no-files` and/or `usage-limit`. A run that touched files is always reviewed, never
   replayed. An `aborted` run (killed from outside) re-dispatches the same hop.
 - `reviewDebate` must differ from `reviewMain` in provider or model.

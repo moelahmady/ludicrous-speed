@@ -1,23 +1,29 @@
 // Install the skill and write its config, by guided questions or as a starter file to edit by hand.
-//   node scripts/install.mjs [--skills-dir <dir>|none] [--mode guided|manual|skip] [--scope user|repo] [--repo <dir>] [--force]
-// Every flag you pass skips its question. Enter accepts the [default] shown.
+//   node scripts/install.mjs [--skills-dir <dir>|none] [--mode guided|manual|skip] [--scope user|repo] [--repo <dir>] [--force] [--no-companions]
+// Every flag you pass skips its question. Enter accepts the [default] shown. Missing delegate/debate skills the
+// config names are offered for install with `npx skills` (--no-companions skips that).
 import { cpSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { args, configDir, die, isMain, readJson, skillDirs } from "./lib.mjs";
+import { args, configDir, die, findSkill, isMain, readJson, skillDirs } from "./lib.mjs";
 import { DEFAULTS, validate, withDefaults, mergeConfig } from "./validate-config.mjs";
 
 const skillRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
 // One interface, one line queue: readline/promises question() drops lines when stdin is piped all at once.
-const rl = createInterface({ input: process.stdin });
+// Opened only when run as a script, so importing this module (the self-test does) never holds stdin open.
+let rl;
 const lines = [];
 const waiters = [];
 let closed = false;
-rl.on("line", (l) => { const w = waiters.shift(); if (w) w(l); else lines.push(l); });
-rl.on("close", () => { closed = true; while (waiters.length) waiters.shift()(null); });
+function openInput() {
+  rl = createInterface({ input: process.stdin });
+  rl.on("line", (l) => { const w = waiters.shift(); if (w) w(l); else lines.push(l); });
+  rl.on("close", () => { closed = true; while (waiters.length) waiters.shift()(null); });
+}
 
 function nextLine() {
   if (lines.length) return Promise.resolve(lines.shift());
@@ -72,6 +78,29 @@ async function required(prompt) {
     if (v !== "") return v;
     if (closed) die(`input closed before ${prompt} was answered`, 2);
     console.log(`  ${prompt} is required`);
+  }
+}
+
+// Companion skills and the package that ships each one.
+const REVIEW_SKILLS = "amElnagdy/review-skills", DELEGATE_SKILLS = "amElnagdy/delegate-skills";
+export const sourceOf = (s) =>
+  ["debate-review", "babysit-pr"].includes(s) ? REVIEW_SKILLS : s.endsWith("-delegate") || s === "delegate-setup" ? DELEGATE_SKILLS : null;
+const AGENTS = { "~/.claude/skills": "claude-code", "~/.codex/skills": "codex" };
+
+async function installCompanions(requires, agent) {
+  const missing = requires.filter((s) => !findSkill(s));
+  if (!missing.length) return;
+  const groups = {};
+  for (const s of missing) (groups[sourceOf(s) || ""] ||= []).push(s);
+  console.log("These skills are named in the config but not installed:");
+  for (const [src, names] of Object.entries(groups)) console.log(`  ${names.join(", ")} - ${src || "unknown source, install it yourself"}`);
+  delete groups[""];
+  if (!Object.keys(groups).length || !(await yesNo("Install them now with npx skills?", true))) return;
+  for (const [src, names] of Object.entries(groups)) {
+    const cmd = ["-y", "skills@latest", "add", src, "-g", "-y", "-s", ...names, ...(agent ? ["-a", agent] : [])];
+    console.log(`$ npx ${cmd.join(" ")}`);
+    const r = spawnSync("npx", cmd, { stdio: "inherit", shell: process.platform === "win32" });
+    if (r.status !== 0) console.log(`  ✗ install from ${src} failed; run: npx skills add ${src} -g -s ${names.join(" ")}`);
   }
 }
 
@@ -233,6 +262,7 @@ async function main() {
     } else {
       const found = delegateSkills();
       console.log(found.length ? `Detected delegate skills: ${found.join(", ")}` : "Detected delegate skills: none found");
+      console.log(`Any <cli>-delegate from ${DELEGATE_SKILLS} works; missing ones are offered for install at the end.`);
       const requires = [];
       const laneEntry = async (name, defModel) => {
         const via = await ask(`${name}: via (self or a delegate skill)`, "self");
@@ -255,7 +285,7 @@ async function main() {
     // Review.
     cfg.review.perLayer = await choose("Per-layer review", [
       { name: "lanes", description: "reviewMain then reviewDebate" },
-      { name: "debate-review", description: "run the debate-review skill" },
+      { name: "debate-review", description: `run the debate-review skill (${REVIEW_SKILLS})` },
     ], "lanes");
     if (cfg.review.perLayer === "debate-review" && !cfg.delegation.requires.includes("debate-review"))
       cfg.delegation.requires.push("debate-review");
@@ -278,7 +308,8 @@ async function main() {
     if (scope === "repo") { delete cfg.brief; delete cfg.safety; }
   }
 
-  // Step 5: validate, write, report.
+  // Step 5: install missing companion skills, validate, write, report.
+  if (!a["no-companions"]) await installCompanions(cfg.delegation?.requires || [], AGENTS[a["skills-dir"] ?? installDir]);
   let errs;
   if (scope === "user") {
     errs = validate(withDefaults(cfg));
@@ -297,7 +328,7 @@ async function main() {
   console.log(`Check it with: node ${join(cmdRoot, "scripts", "validate-config.mjs")}${scope === "repo" ? ` --repo ${repoDir}` : ""}`);
 }
 
-if (isMain(import.meta.url)) main().then(
+if (isMain(import.meta.url)) openInput(), main().then(
   () => rl.close(),
   (e) => { rl.close(); die(e?.stack || String(e), 1); }
 );

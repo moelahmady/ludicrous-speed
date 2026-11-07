@@ -2,7 +2,7 @@
 // Offline self-test: no delegate runs, no network. `node tests/selftest.mjs`
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -185,4 +185,17 @@ ok("sweep detects, rewrites messages only, then clean");
   assert.ok(!existsSync(join(dir, "ludicrous-speed", ".git")));
   ok("installer copies the skill without .git");
 }
+// companion skills: a missing delegate is offered from its package; declining leaves it to validation
+r = run("install.mjs", ["--skills-dir", "none", "--mode", "guided", "--scope", "user"], {
+  env: { ...env, LUDICROUS_SPEED_CONFIG: tmp(), LUDICROUS_SPEED_SKILL_DIRS: tmp() },
+  input: "\n".repeat(10) + "skills\n\n\ncodex-delegate\ncomplex\n" + "\n".repeat(10) + "n\nn\n",
+});
+assert.equal(r.status, 1); assert.match(r.stdout, /codex-delegate - amElnagdy\/delegate-skills/); assert.match(r.stdout, /codex-delegate is not installed/);
+const { sourceOf } = await import("../scripts/install.mjs");
+assert.equal(sourceOf("debate-review"), "amElnagdy/review-skills"); assert.equal(sourceOf("opencode-delegate"), "amElnagdy/delegate-skills"); assert.equal(sourceOf("x"), null);
+ok("missing companion skills are offered from their package");
+// scripts still run when reached through a symlink (symlinked skill installs)
+const link = join(tmp(), "skill"); symlinkSync(join(here, ".."), link, "junction");
+r = spawnSync(process.execPath, [join(link, "scripts", "validate-config.mjs")], { encoding: "utf8", env, cwd: tmp() });
+assert.equal(r.status, 0, r.stderr); assert.ok(r.stdout.includes('"config"')); ok("scripts run through a symlinked path");
 console.log(`\n${n} passed`);
