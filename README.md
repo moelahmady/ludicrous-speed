@@ -72,11 +72,13 @@ It runs on macOS, Linux, WSL and Windows. No bash, `setsid` or coreutils are ass
 ### Option A: `npx skills` (recommended)
 
 ```bash
-npx skills@latest add moelahmady/ludicrous-speed
+npx skills@latest add moelahmady/ludicrous-speed -g
 ```
 
 The [`skills`](https://www.npmjs.com/package/skills) CLI clones the repo, finds `SKILL.md` at the root and
-installs the skill into your agent's skills folder (it asks which agents to install for). This repository is
+copies the skill into your agent's skills folder. It asks which agents to install for; `-a claude-code` skips
+that question. `-g` installs it for your user (`~/.claude/skills/`). Leave out `-g` to install it into the
+current project only (`./.claude/skills/`). This repository is
 private, so your git credentials need read access to it. Running `gh auth login` and then `gh auth setup-git`
 is enough.
 
