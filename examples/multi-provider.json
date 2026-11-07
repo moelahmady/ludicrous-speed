@@ -1,0 +1,36 @@
+{
+  "tracker": { "type": "jira", "project": "ENG", "initialStatus": "To Do" },
+  "forge": { "type": "github", "host": "github.example.com", "trunk": "playground", "stacks": "gh-stack" },
+  "gates": {
+    "lint": "pre-commit run --files {files}",
+    "scopedTests": "pytest {tests} -q",
+    "guards": ["pytest tests/test_behave_step_guards.py tests/test_behave_ci_guards.py -q"],
+    "fullSuite": "pytest tests -q"
+  },
+  "execution": {
+    "maxParallel": 3,
+    "taskSizeLines": [50, 300],
+    "worktreeRoot": ".worktrees",
+    "postWorktree": ["node -e \"require('fs').symlinkSync('{root}/.venv', '.venv', 'junction')\""]
+  },
+  "delegation": {
+    "mode": "skills",
+    "requires": ["opencode-delegate", "claude-delegate", "codex-delegate"],
+    "lanes": {
+      "decompose": { "via": "self", "model": "opus" },
+      "implement": [
+        { "via": "opencode-delegate", "lane": "implement" },
+        { "via": "opencode-delegate", "lane": "implement-go" },
+        { "via": "claude-delegate", "lane": "implement-fallback" }
+      ],
+      "reviewMain": { "via": "claude-delegate", "lane": "review-main" },
+      "reviewDebate": { "via": "codex-delegate", "lane": "review-debate" },
+      "decide": { "use": "reviewDebate" }
+    },
+    "fallbackOn": ["failed-no-files", "usage-limit"]
+  },
+  "brief": { "oneShot": true, "maxTestRuns": 2, "noAttribution": true },
+  "review": { "perLayer": "lanes", "fixSeverities": ["critical", "important"] },
+  "finish": { "default": "fold", "mergeOnGreen": false },
+  "safety": { "noAdminMerge": true, "noReviewers": true, "attributionSweep": true }
+}

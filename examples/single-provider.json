@@ -1,0 +1,14 @@
+{
+  "tracker": { "type": "github" },
+  "forge": { "type": "github", "trunk": "main", "stacks": "plain" },
+  "delegation": {
+    "mode": "self",
+    "lanes": {
+      "decompose": { "via": "self", "model": "opus" },
+      "implement": [{ "via": "self", "model": "sonnet" }, { "via": "self", "model": "opus" }],
+      "reviewMain": { "via": "self", "model": "opus" },
+      "reviewDebate": { "via": "self", "model": "sonnet", "persona": "adversarial" },
+      "decide": { "use": "reviewDebate" }
+    }
+  }
+}

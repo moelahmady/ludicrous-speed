@@ -1,0 +1,5 @@
+.ludicrous-speed/
+.worktrees/
+.delegate-notes/
+node_modules/
+.DS_Store
