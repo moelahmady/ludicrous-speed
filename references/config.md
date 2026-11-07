@@ -3,6 +3,8 @@
 Location: `~/.config/ludicrous-speed/config.json` (`%APPDATA%\ludicrous-speed\config.json` on Windows,
 or `$LUDICROUS_SPEED_CONFIG/config.json`). Per-repo override: `<repo>/.ludicrous-speed.json`, deep-merged
 on top. Both are optional. `scripts/validate-config.mjs` prints the resolved result.
+`scripts/install.mjs` writes either file for you: `guided` asks a question per key, `manual` writes a starter
+with every default to edit by hand.
 
 | Key | Default | Notes |
 |---|---|---|

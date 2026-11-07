@@ -110,12 +110,12 @@ export function validate(cfg, repoOverride, userCfg, dirs = skillDirs()) {
 }
 
 // Lanes replace per lane name, never per field: a default model must not leak into a configured lane.
-function mergeConfig(base, over) {
+export function mergeConfig(base, over) {
   const out = merge(base, over || {});
   out.delegation.lanes = { ...base.delegation.lanes, ...(over?.delegation?.lanes || {}) };
   return out;
 }
-const withDefaults = (c) => mergeConfig(DEFAULTS, c);
+export const withDefaults = (c) => mergeConfig(DEFAULTS, c);
 
 export function loadFile(path) {
   const c = readJson(path);

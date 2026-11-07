@@ -26,6 +26,9 @@ pushing and opening PRs is always you, after you read the diff and re-run the ga
 
 ## Before anything: load and validate config
 
+First-time setup (installs the skill and writes the config by guided questions or as a starter file):
+`node <skill-dir>/scripts/install.mjs`. See README.md.
+
 ```bash
 node <skill-dir>/scripts/validate-config.mjs --repo <repo-root>
 ```

@@ -2,12 +2,13 @@
 // Offline self-test: no delegate runs, no network. `node tests/selftest.mjs`
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nextAction } from "../scripts/lib.mjs";
 import { waves, fileConflicts } from "../scripts/state.mjs";
+import { DEFAULTS } from "../scripts/validate-config.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = (n) => join(here, "..", "scripts", n);
@@ -120,4 +121,68 @@ r = run("sweep-attribution.mjs", ["--base", "base", "--cd", repo, "--fix"]); ass
 assert.equal(g("rev-parse", "HEAD^{tree}").stdout, tree); assert.doesNotMatch(g("log", "--format=%B", "base..HEAD").stdout, /Co-Authored/i);
 assert.equal(run("sweep-attribution.mjs", ["--base", "base", "--cd", repo]).stdout.trim(), "clean");
 ok("sweep detects, rewrites messages only, then clean");
+
+// install / config wizard
+{
+  const dir = tmp(); const e = { ...env, LUDICROUS_SPEED_CONFIG: dir };
+  r = run("install.mjs", ["--skills-dir", "none", "--mode", "guided", "--scope", "user"], { env: e, input: "\n".repeat(40) });
+  assert.equal(r.status, 0, r.stderr);
+  const file = join(dir, "config.json");
+  assert.ok(existsSync(file));
+  const v = run("validate-config.mjs", ["--config", file], { env: e });
+  assert.equal(v.status, 0, v.stderr);
+  const c = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(c.tracker.type, "none");
+  assert.equal(c.delegation.mode, "self");
+  assert.equal(c.delegation.lanes.implement.length, 2);
+  assert.equal(c.safety.noAdminMerge, true);
+  ok("guided install with defaults writes a valid config");
+}
+{
+  const dir = tmp(); const e = { ...env, LUDICROUS_SPEED_CONFIG: dir };
+  r = run("install.mjs", ["--skills-dir", "none", "--mode", "guided", "--scope", "user"], { env: e, input: "jira\nENG\n\n\ndevelop\n" + "\n".repeat(40) });
+  assert.equal(r.status, 0, r.stderr);
+  const c = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+  assert.equal(c.tracker.project, "ENG");
+  assert.equal("initialStatus" in c.tracker, false);
+  assert.equal(c.forge.trunk, "develop");
+  ok("guided install asks jira project and trunk");
+}
+{
+  const dir = tmp(); const e = { ...env, LUDICROUS_SPEED_CONFIG: dir };
+  const file = join(dir, "config.json");
+  r = run("install.mjs", ["--skills-dir", "none", "--mode", "manual", "--scope", "user"], { env: e });
+  assert.equal(r.status, 0, r.stderr);
+  const c = JSON.parse(readFileSync(file, "utf8"));
+  assert.deepEqual(c, DEFAULTS);
+  assert.equal(run("validate-config.mjs", ["--config", file], { env: e }).status, 0);
+  r = run("install.mjs", ["--skills-dir", "none", "--mode", "manual", "--scope", "user"], { env: e, input: "n\n" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /kept existing config/);
+  assert.ok(!existsSync(file + ".bak"));
+  r = run("install.mjs", ["--skills-dir", "none", "--mode", "manual", "--scope", "user", "--force"], { env: e });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(file + ".bak"));
+  ok("manual install writes defaults and never overwrites without asking");
+}
+{
+  const repo = tmp(); const e = { ...env, LUDICROUS_SPEED_CONFIG: tmp() };
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  r = run("install.mjs", ["--skills-dir", "none", "--mode", "guided", "--scope", "repo", "--repo", repo], { env: e, input: "\n".repeat(40) });
+  assert.equal(r.status, 0, r.stderr);
+  const c = JSON.parse(readFileSync(join(repo, ".ludicrous-speed.json"), "utf8"));
+  assert.equal("brief" in c, false);
+  assert.equal("safety" in c, false);
+  assert.equal(run("validate-config.mjs", ["--repo", repo], { env: e }).status, 0);
+  ok("repo-scope config omits brief and safety and validates");
+}
+{
+  const dir = tmp();
+  r = run("install.mjs", ["--skills-dir", dir, "--mode", "skip"], { env });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(dir, "ludicrous-speed", "SKILL.md")));
+  assert.ok(existsSync(join(dir, "ludicrous-speed", "scripts", "install.mjs")));
+  assert.ok(!existsSync(join(dir, "ludicrous-speed", ".git")));
+  ok("installer copies the skill without .git");
+}
 console.log(`\n${n} passed`);
