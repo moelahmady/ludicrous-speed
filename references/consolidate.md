@@ -10,7 +10,7 @@
 2. Run the deep review (5b) on that consolidated PR and fix Critical/Important.
 3. When `finish.mergeOnGreen` is true, wait for every check to pass and merge it into `forge.trunk`
    (`--merge`). Never develop/main/stable. A red check is a finding: fix, push, wait again.
-   A repo whose trunk is develop/main/stable (no `playground`, e.g. h6-gateway) gets its PR opened against that
+   A repo whose trunk is develop/main/stable (no separate integration branch) gets its PR opened against that
    trunk, made CI-green and deep-reviewed, then left OPEN for the user to merge; the final summary lists it as
    "open, ready to merge". Never debate this; it is a fixed rule.
 
