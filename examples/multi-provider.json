@@ -21,7 +21,7 @@
       "implement": [
         { "via": "opencode-delegate", "lane": "implement" },
         { "via": "opencode-delegate", "lane": "implement-go" },
-        { "via": "claude-delegate", "lane": "implement-fallback" }
+        { "via": "codex-delegate", "lane": "implement-fallback" }
       ],
       "reviewMain": { "via": "claude-delegate", "lane": "review-main" },
       "reviewDebate": { "via": "codex-delegate", "lane": "review-debate" },
